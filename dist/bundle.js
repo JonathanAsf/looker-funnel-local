@@ -84,7 +84,7 @@
     root.replaceChildren(); const col=(k)=>getColor(c[k],defaults[k][0]); const num=(k)=>Math.max(options[k].min,Math.min(options[k].max,Number.isFinite(Number(c[k]))?Number(c[k]):defaults[k]));
     const pct=v=>v===null?'—':new Intl.NumberFormat('pt-BR',{style:'percent',maximumFractionDigits:num('decimals')}).format(v);
     const fmt=r=>r.formatted||new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(r.value);
-    Object.assign(root.style,{boxSizing:'border-box',width:'100%',height:'100%',overflowY:c.heightMode==='manual'?'auto':'hidden',overflowX:'hidden',padding:num('padding')+'px',borderRadius:num('radius')+'px',background:col('background'),color:col('textColor'),fontFamily:c.fontFamily+', Arial, sans-serif',border:c.showBorder?'1px solid '+col('borderColor'):'none',boxShadow:c.shadow?'inset 0 0 8px #00000015':'none',display:'flex',flexDirection:'column'});
+    Object.assign(root.style,{boxSizing:'border-box',width:'100%',height:'100%',minWidth:'0',minHeight:'0',position:'absolute',inset:'0',overflowY:c.heightMode==='manual'?'auto':'hidden',overflowX:'hidden',padding:num('padding')+'px',borderRadius:num('radius')+'px',background:col('background'),color:col('textColor'),fontFamily:c.fontFamily+', Arial, sans-serif',border:c.showBorder?'1px solid '+col('borderColor'):'none',boxShadow:c.shadow?'inset 0 0 8px #00000015':'none',display:'flex',flexDirection:'column'});
     if(c.showHeader){const header=el('div',undefined,{marginBottom:'12px',flexShrink:'0'});header.append(el('div',c.title,{fontWeight:'700',fontSize:num('titleSize')+'px'}),el('div',c.subtitle,{fontSize:num('subtitleSize')+'px',color:col('mutedColor'),marginTop:'5px'}));root.append(header);}
     const palette=(c.paletteMode==='custom'&&Array.isArray(c.customPalette)?c.customPalette:palettes[c.paletteMode]||palettes.green).filter(x=>typeof x==='string'&&/^#[0-9a-f]{6}$/i.test(x));if(!palette.length)palette.push(...palettes.green);
     // Fit the real tile content box; do not impose a minimum stage height.
@@ -212,6 +212,10 @@
         for(const item of priority){if(!chosen.includes(item))continue;item.y=item.center-item.height/2;if(item.y<0||item.y+item.height>plotHeight||accepted.some(x=>item.y<x.y+x.height+spacing&&item.y+item.height+spacing>x.y))continue;accepted.push(item);}
       }
       const selected=new Set(accepted.map(x=>x.i));
+      // A single, clipped overlay for connectors, outside the row grid layout.
+      const connector=svg('svg',{viewBox:`0 0 ${Math.max(1,contentWidth)} ${Math.max(1,plotHeight)}`,'aria-hidden':'true','data-funnel-connectors':'true',preserveAspectRatio:'none'});
+      Object.assign(connector.style,{position:'absolute',inset:'0',width:'100%',height:plotHeight+'px',pointerEvents:'none',overflow:'hidden'});
+
       for(const item of candidates){
         if(!selected.has(item.i)){for(const {node} of item.sides)Object.assign(node.style,{visibility:'hidden',height:'0px',overflow:'hidden'});continue;}
         if(item.separatePct&&item.innerPercent&&['left','right'].includes(c.labelPosition))item.innerPercent.style.display='none';
@@ -223,42 +227,51 @@
           const half=funnelPixels*item.edge/200;
           const x1=shapeStart+funnelPixels/2+(side==='left'?-half:half);
           const x2=side==='left'?Math.max(0,shapeStart-horizontalGap):Math.min(w,shapeStart+funnelPixels+horizontalGap);
-          const connector=svg('svg',{viewBox:`0 0 ${Math.max(1,w)} ${Math.max(1,plotHeight)}`,'aria-hidden':'true'});
-          Object.assign(connector.style,{position:'absolute',left:'0',top:-(offsets[item.i]+gap*item.i)+'px',width:w+'px',height:plotHeight+'px',pointerEvents:'none',overflow:'visible'});
           const path=svg('path',{d:`M${x1} ${item.center} L${x2} ${item.y+item.height/2}`,fill:'none',stroke:col('connectorColor'),'stroke-width':Math.max(.25,Math.min(5,Number(c.connectorWidth)||1)),'stroke-dasharray':c.connectorStyle==='dashed'?'4 3':'none'});
-          connector.append(path);item.line.append(connector);
+          connector.append(path);
         }
       }
+      if(connector.childNodes.length)area.append(connector);
     }
     if(footer)root.append(footer);
   }
   Object.values(options).forEach((o,i)=>{o.order=i;});
   const states=new WeakMap();
+  function initialize(element){
+    const old=states.get(element);
+    if(old){old.active=false;old.observer?.disconnect();}
+    if(typeof getComputedStyle!=='function'||getComputedStyle(element).position==='static')element.style.position='relative';
+    element.style.overflow='hidden';
+    const root=el('div',undefined,{width:'100%',height:'100%',minHeight:'0',minWidth:'0',position:'absolute',inset:'0',overflow:'hidden',boxSizing:'border-box'});
+    root.setAttribute('data-funnel-root','true');
+    element.replaceChildren(root);
+    // append fallback for DOM implementations without replaceChildren arguments.
+    if(!Array.from(element.childNodes).includes(root))element.append(root);
+    const state={root,active:true,registered:false,rows:null,config:null,width:null,height:null,rendering:false,revision:0};
+    states.set(element,state);
+    if(typeof ResizeObserver!=='undefined'){
+      state.observer=new ResizeObserver(()=>{
+        if(!state.active||states.get(element)!==state||state.rendering||!state.rows||!Array.from(element.childNodes).includes(root))return;
+        const w=element.clientWidth,h=element.clientHeight;
+        if(w<=0||h<=0||(w===state.width&&h===state.height))return;
+        state.width=w;state.height=h;state.rendering=true;
+        try{render(root,state.rows,state.config);}catch(e){state.width=null;state.height=null;state.context?.addError?.({title:'Funil de performance',message:e.message});}finally{state.rendering=false;}
+      });
+      state.observer.observe(element);
+    }
+    return state;
+  }
   looker.plugins.visualizations.add({id:'recharts_custom_funnel',label:'Funil Recharts',options,
-    create(element){
-      states.get(element)?.observer?.disconnect();
-      element.replaceChildren();
-      element.append(el('div',undefined,{width:'100%',height:'100%',minHeight:'0',minWidth:'0'}));
-      const state={registered:false,rows:null,config:null,width:null,height:null};
-      states.set(element,state);
-      if(typeof ResizeObserver!=='undefined'){
-        state.observer=new ResizeObserver(()=>{
-          const root=element.firstElementChild;
-          if(!root||!state.rows)return;
-          const w=element.clientWidth,h=element.clientHeight;
-          if(w===state.width&&h===state.height)return;
-          state.width=w;state.height=h;
-          render(root,state.rows,state.config);
-        });
-        state.observer.observe(element);
-      }
-    },
+    create(element){initialize(element);},
     updateAsync(data,element,config,queryResponse,details,done){
-      const root=element.firstElementChild||element;
-      const state=states.get(element)||{registered:false};
-      state.rows=null;
+      const state=states.get(element)||initialize(element);
+      const root=state.root;
+      const revision=++state.revision;
+      state.rows=null;state.context=this;
       try{
-        this.clearErrors?.();root.replaceChildren();
+        this.clearErrors?.();
+        if(!Array.from(element.childNodes).includes(root))element.replaceChildren(root);
+        root.replaceChildren();
         const fields=queryResponse?.fields||{};
         const dims=fields.dimensions||[], metrics=fields.measures?.length?fields.measures:(fields.measure_like||[]);
         const dynamic={...options};
@@ -268,13 +281,15 @@
         }
         const signature=JSON.stringify(dynamic);
         if(state.registered!==signature&&typeof this.trigger==='function'){state.registered=signature;this.trigger('registerOptions',dynamic);}
+        if(!state.active||states.get(element)!==state||revision!==state.revision)return;
         if(queryResponse?.pivots?.length)throw Error('Pivôs não suportados.');
         if(!data?.length){root.textContent='Sem dados';return;}
         const c={...defaults,...config};
         const rows=prepare(data,queryResponse?.fields||{},c);
+        state.rendering=true;
         render(root,rows,c);
         state.rows=rows;state.config=c;state.width=element.clientWidth;state.height=element.clientHeight;
-      }catch(e){root.textContent='';this.addError?.({title:'Funil de performance',message:e.message});}finally{done();}
+      }catch(e){if(revision===state.revision){root.replaceChildren();this.addError?.({title:'Funil de performance',message:e.message});}}finally{if(revision===state.revision)state.rendering=false;done();}
     }
   });
 })();

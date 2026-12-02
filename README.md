@@ -1,3 +1,7 @@
+# v2.0.7 — Stability hotfix
+
+Preserves all v2.0.6 options and data calculations. Own root reference, guarded resize callbacks, isolated host overflow, single clipped connector overlay. Manual height retains internal vertical scrolling. Rollback: v2.0.6.
+
 # Atualização v2.0.6 — Smart Label Engine
 
 Base: v2.0.5. O ID, as opções anteriores, a ordenação, as bases de cálculo e o limitador de etapas foram preservados.
@@ -30,7 +34,7 @@ Cabeçalho, paletas predefinidas ou personalizadas, gradiente, cores, fontes (de
 
 ## Publicação
 
-Copie os arquivos para o repositório existente, removendo os arquivos antigos `index.tsx`, `FunnelViz.tsx`, `recharPuro.tsx`, `vite.config.ts`. Não publique node_modules. Execute build/test, commit, push e crie tag v2.0.6 (ou outra tag inédita). No Looker altere somente Main para https://cdn.jsdelivr.net/gh/JonathanAsf/looker-funnel-local@v2.0.6/dist/bundle.js . Preserve o ID administrativo existente e as permissões. Valide antes de trocar produção; rollback retornando à URL v2.0.1. A troca do URL afeta todos os tiles que usam o registro. Verifique a política corporativa antes de publicar código em repositório público.
+Copie os arquivos para o repositório existente, removendo os arquivos antigos `index.tsx`, `FunnelViz.tsx`, `recharPuro.tsx`, `vite.config.ts`. Não publique node_modules. Execute build/test, commit, push e crie tag v2.0.7 (ou outra tag inédita). No Looker altere somente Main para https://cdn.jsdelivr.net/gh/JonathanAsf/looker-funnel-local@v2.0.7/dist/bundle.js . Preserve o ID administrativo existente e as permissões. Valide antes de trocar produção; rollback retornando à URL v2.0.6. A troca do URL afeta todos os tiles que usam o registro. Verifique a política corporativa antes de publicar código em repositório público.
 
 ## v2.0.4 — Etapas configuráveis
 
