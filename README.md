@@ -1,57 +1,160 @@
-# Atualização v2.0.6 — Smart Label Engine
+# Looker Funnel Performance
 
-Base: v2.0.5. O ID, as opções anteriores, a ordenação, as bases de cálculo e o limitador de etapas foram preservados.
+![Version](https://img.shields.io/badge/version-3.6-059669) ![JavaScript](https://img.shields.io/badge/JavaScript-ES6%2B-F7DF1E) ![Dependencies](https://img.shields.io/badge/dependencies-0-059669)
 
-**Identificadores:** estratégia Inteligente (padrão), Todos (layout original por linha), Manual (teto de rótulos); prioridade por volume, consulta ou posição; distância mínima, reposicionamento, conectores e seu estilo, quebra de linha/truncamento e prioridade opcional à primeira e última etapa. O motor inteligente atua sobre identificadores laterais no modo de altura automático com sobreposição desativada. A estratégia Manual é um teto, não garantia de que todos os rótulos caibam. Em modo manual de altura ou com sobreposição permitida, mantém-se a disposição por linha.
+Visualização de funil personalizável para o Looker, desenvolvida com JavaScript, SVG e CSS. Projetada para representar etapas de atendimento, jornadas e conversões com quantidade dinâmica de registros, mantendo a legibilidade em dashboards de diferentes dimensões.
 
-**Volume + percentual:** quando ambos estão habilitados, o segmento interno tenta a disposição original e a disposição inline, ajustando as fontes. Se o par não couber, ambos podem ser deslocados para o identificador lateral no modo inteligente; se não houver espaço, permanecem no tooltip. Não se exibe o volume interno sozinho quando o percentual está habilitado (salvo quando o percentual é exibido no identificador). Percentual indefinido é representado por —. As opções explícitas de ocultação continuam respeitadas.
+## Recursos
 
-**Demo:** abrir `demo.html?stages=27&height=550&distribution=adaptive` (ou usar 5 etapas para a amostra do mockup). Os 27 valores são reproduzidos do print para demonstração; não são dados consultados em produção.
+- Geometria linear ou proporcional, com distribuição de altura uniforme, proporcional ao volume ou adaptativa.
+- Smart Label Engine: seleção e reposicionamento de identificadores, resolução de colisões e linhas conectoras configuráveis.
+- Volume e percentual exibidos em conjunto quando habilitados; fallback para rótulos laterais ou tooltip quando não houver espaço.
+- Limites independentes de etapas e identificadores, sem modificar a consulta.
+- Seletores dinâmicos de dimensões, medidas, posição e evento de performance.
+- Paletas predefinidas e personalizadas, gradientes, tipografia, bordas, sombras e espaçamentos.
+- Redimensionamento automático com ResizeObserver e modo manual de altura.
+- Tooltips configuráveis e suporte a cálculo de tabela opcional.
 
-**Testes:** `npm run build` e `npm test`. 23 testes com DOM simulado; Chromium testado com 27 etapas adaptativas em 1000 × 550 px (14 identificadores, 27 segmentos, sem overflow vertical). Homologação na instância Looker pendente.
+## Início rápido
 
----
+Requisito: Node.js 18 ou superior. Não há dependências externas para instalar.
 
-# Looker Funnel — Performance v2.0.6
+```bash
+npm run build
+npm test
+```
 
-Substitui integralmente o visual anterior. Mesmo ID `recharts_custom_funnel`, mesmo label `Funil Recharts` e mesmo caminho `dist/bundle.js`. Não há modo clássico. Renderização SVG/DOM sem bibliotecas externas. Os arquivos React/Recharts antigos foram removidos; o build copia o arquivo fonte `index.js` para `dist/bundle.js`.
+Abra `demo.html` no navegador. Para simular diferentes cenários, utilize os parâmetros de URL:
 
-## Build e testes
+```text
+demo.html?stages=5&height=500&distribution=uniform
+demo.html?stages=27&height=550&distribution=adaptive
+demo.html?stages=27&height=500&limit=5&distribution=uniform
+```
 
-Node.js 18+; `npm run build` e `npm test`. Não exige instalação de dependências. O teste usa DOM simulado, não uma instância Looker.
+## Contrato de dados
 
-## Dados
+Uma linha por etapa, sem pivôs. Por padrão, a primeira dimensão identifica a etapa, a primeira medida fornece o volume e a ordem da consulta é preservada. Os campos adicionais são opcionais.
 
-Uma linha por etapa, sem pivôs. Por padrão usa primeira dimensão, primeira medida e ordem da consulta, como a versão anterior. O primeiro cálculo de tabela pode sobrescrever a porcentagem inicial exibida, quando habilitado em Dados (desativado por padrão). Para o novo mockup selecione também os campos de posição e evento e selecione-os nos menus dinâmicos em Dados. Configure escala 0–100 ou 0–1 e ordenação por posição. Volumes nulos são ignorados por padrão ou convertidos em zero; negativos são rejeitados. Denominador zero exibe travessão. As taxas só representam conversões reais se a consulta garantir uma população/coorte consistente.
+| Campo ilustrativo | Tipo | Obrigatório |
+|---|---|---|
+| `stage_name` | Dimensão | Sim |
+| `volume` | Measure | Sim |
+| `stage_position` | Dimensão numérica | Não |
+| `performance_event` | Dimensão | Não |
 
-## Personalização
+Exemplo sintético:
 
-Cabeçalho, paletas predefinidas ou personalizadas, gradiente, cores, fontes (dependem de disponibilidade no navegador), tamanhos, alinhamento lateral, largura, geometria linear ou proporcional, bordas, espaçamento, retenção, quebra e tooltip. Paletas são salvas por tile; não há sincronização automática com coleções administrativas. A largura mínima na geometria proporcional é configurável para legibilidade. Em tiles estreitos os rótulos permanecem ao lado e podem ser truncados (título ao passar o mouse). O modo automático calcula a altura das etapas conforme o espaço disponível, reduz fontes e margens e não usa scroll: comprime a geometria, põe rótulos e selos lado a lado em etapas baixas e omite textos que não cabem com legibilidade (tooltip preserva os detalhes). O modo manual mantém a altura escolhida. ResizeObserver recalcula ao redimensionar o tile. As opções são registradas no objeto options e via registerOptions; caso a aba Estilo no Explore novo não as exiba, use o Explore clássico.
+| Etapa | Posição | Evento | Volume |
+|---|---:|---|---:|
+| Início | 0 | ViewContent | 1000 |
+| Interesse | 25 | Lead | 800 |
+| Proposta | 50 | AddToCart | 600 |
+| Análise | 75 | InitiateCheckout | 400 |
+| Conversão | 100 | Purchase | 250 |
 
-## Publicação
+Selecione os campos no Explore e configure os seletores da aba Dados. Não é necessário utilizar os nomes ilustrativos acima. Valores nulos podem ser ignorados ou convertidos para zero; volumes negativos são rejeitados. Denominadores iguais a zero resultam em percentual indefinido.
 
-Copie os arquivos para o repositório existente, removendo os arquivos antigos `index.tsx`, `FunnelViz.tsx`, `recharPuro.tsx`, `vite.config.ts`. Não publique node_modules. Execute build/test, commit, push e crie tag v2.0.6 (ou outra tag inédita). No Looker altere somente Main para https://cdn.jsdelivr.net/gh/JonathanAsf/looker-funnel-local@v2.0.6/dist/bundle.js . Preserve o ID administrativo existente e as permissões. Valide antes de trocar produção; rollback retornando à URL v2.0.1. A troca do URL afeta todos os tiles que usam o registro. Verifique a política corporativa antes de publicar código em repositório público.
+## Configurações
 
-## v2.0.4 — Etapas configuráveis
+| Categoria | Controles |
+|---|---|
+| Cabeçalho | Título, subtítulo e visibilidade |
+| Dados | Seleção de campos, ordenação, nulos, escala de posição e bases de cálculo |
+| Etapas | Limite visual, contador e distribuição de altura |
+| Identificadores | Posições, porcentagens, quebra, eventos, estratégia, prioridade, conectores e tooltip |
+| Cores | Paletas, gradientes e cores individuais |
+| Tipografia | Fontes, tamanhos e pesos |
+| Layout | Geometria, largura, altura, bordas e espaçamento |
 
-- Limitar etapas: desativado por padrão. Quando habilitado, exibe as primeiras N linhas após a ordenação configurada. Não altera a consulta.
-- Quantidade máxima: 5 por padrão, ajustável pelo analista.
-- Exibir quantidade de etapas: mostra o total e as omitidas quando o limitador está ativo.
-- Distribuição da altura: uniforme, proporcional ao volume ou adaptativa (raiz quadrada do volume). Valores zero recebem um peso visual mínimo.
-- Rótulos adaptativos: ativados por padrão; reduz ou oculta informações que não cabem.
-- Mantém as opções originais da v2.0.3 e as fórmulas originais de retenção e quebra.
+### Distribuição e responsividade
 
-Demonstração: `demo.html?stages=27&height=500&limit=5&distribution=uniform` ou `demo.html?stages=27&height=500&distribution=adaptive`.
+- Uniforme: pesos iguais para todos os segmentos.
+- Proporcional: pesos baseados nos volumes.
+- Adaptativa: pesos baseados na raiz quadrada dos volumes, equilibrando espaço e legibilidade.
 
-Validação: testes Node com DOM simulado; homologação visual e no Looker pendente.
+No modo automático, o gráfico se ajusta ao tile. A estratégia inteligente prioriza os rótulos e utiliza conectores para reposicioná-los quando necessário. O modo manual de identificadores define um teto, não uma garantia de que todos caibam. O limitador de etapas, desativado por padrão, seleciona as primeiras N etapas após ordenação; o limite de identificadores não remove segmentos.
 
-## v2.0.6 — Dados e Identificadores
+### Métricas
 
-- Seletores dinâmicos de campos via registerOptions, atualizados quando os metadados da consulta mudam. Mantêm os IDs anteriores.
-- Percentuais: inicial, máximo, anterior, soma dos volumes ou oculto. As bases são calculadas antes do limitador visual, após filtros de nulos/zeros e ordenação. A soma não equivale necessariamente a pessoas únicas.
-- Quebra: anterior, inicial ou máximo; primeira etapa sem badge.
-- Identificadores e valores com posição independente; porcentagem inline, acima, abaixo ou junto ao nome. Em espaços pequenos o ajuste adaptativo pode simplificar/ocultar textos.
-- Marcador de cor, dimensão complementar, sobreposição opcional, dica personalizada com {name}, {value}, {percent}, {drop}, {event}, {position}.
-- A opção de sobreposição pode causar colisões; desativada por padrão.
-- A renderização e opções exigem homologação no Explore clássico. Não há garantia de editor no Explore novo.
-- Rollback: retornar Main à tag v2.0.4.
+```text
+Percentual inicial = volume atual / volume inicial × 100
+Variação (quebra) = (volume atual / volume de referência − 1) × 100
+```
+
+As bases podem ser configuradas no editor. Os denominadores são calculados sobre os registros elegíveis antes do limitador visual. A quebra padrão compara etapas consecutivas. Uma redução aparece como valor negativo. A opção percentual sobre a soma dos volumes não representa necessariamente participação de pessoas únicas. Para interpretar os números como conversão ou abandono, a origem dos dados deve garantir uma coorte consistente e sequência válida.
+
+### Tooltip
+
+Variáveis disponíveis: `{name}`, `{value}`, `{percent}`, `{drop}`, `{event}`, `{position}`.
+
+## Instalação no Looker
+
+1. Gere o bundle e publique `dist/bundle.js` em uma URL HTTPS autorizada.
+2. Acesse **Admin → Platform → Visualizations**.
+3. Adicione ou edite a visualização conforme a tabela:
+
+| Campo | Valor |
+|---|---|
+| ID | `recharts_custom_funnel` |
+| Label | `Funil Recharts` |
+| Main | URL HTTPS do bundle |
+| Dependencies | Vazio |
+
+Ao atualizar um registro existente, preserve seu ID e altere apenas o Main. A troca afeta todos os tiles que utilizam o registro.
+
+### Publicação via GitHub e jsDelivr
+
+Em um repositório já configurado, após build e testes:
+
+```bash
+git add .
+git commit -m "release: funnel performance"
+git push origin main
+git tag -a v3.6 -m "Release v3.6"
+git push origin v3.6
+```
+
+URL de distribuição (substitua os placeholders):
+
+```text
+https://cdn.jsdelivr.net/gh/OWNER/REPOSITORY@v3.6/dist/bundle.js
+```
+
+Utilize uma tag inédita para novas versões. Para rollback, restaure a última URL homologada no Looker. Publique somente código e exemplos autorizados; não inclua credenciais, dados internos ou `node_modules`.
+
+## Estrutura
+
+```text
+.
+├── index.js          # Código-fonte da visualização
+├── dist/bundle.js    # Artefato de distribuição
+├── build.cjs         # Geração do bundle
+├── test.cjs          # Testes automatizados
+├── demo.html         # Demonstração local
+├── mock_data.sql     # Consulta de demonstração
+├── package.json
+└── README.md
+```
+
+## Compatibilidade e limitações
+
+- Looker Visualization API 2.0; opções dinâmicas via `registerOptions`.
+- Se o novo Explore não apresentar opções de estilo, utilize o editor clássico enquanto disponível.
+- Paletas são configuradas por tile; não há sincronização automática com coleções administrativas.
+- Em espaço insuficiente, alguns textos ficam disponíveis apenas no tooltip. Fontes dependem da disponibilidade no navegador.
+- Validação da versão: 23 testes com DOM simulado e teste de renderização Chromium com 27 etapas em 1000 × 550 px. A homologação na instância de destino é necessária.
+
+## Histórico de versões
+
+| Versão | Evolução |
+|---|---|
+| 3.1–3.3 | Personalização e ajustes responsivos |
+| 3.4 | Limitador de etapas e distribuição de altura |
+| 3.5 | Seletores dinâmicos e posicionamento de identificadores |
+| 3.6 | Smart Label Engine e preservação conjunta de volume e percentual |
+
+## Referências
+
+- [Looker Custom Visualization API](https://github.com/looker/custom_visualizations_v2)
+- [jsDelivr](https://www.jsdelivr.com/)
