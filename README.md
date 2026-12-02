@@ -1,4 +1,18 @@
-# Looker Funnel — Performance v2.0.5
+# Atualização v2.0.6 — Smart Label Engine
+
+Base: v2.0.5. O ID, as opções anteriores, a ordenação, as bases de cálculo e o limitador de etapas foram preservados.
+
+**Identificadores:** estratégia Inteligente (padrão), Todos (layout original por linha), Manual (teto de rótulos); prioridade por volume, consulta ou posição; distância mínima, reposicionamento, conectores e seu estilo, quebra de linha/truncamento e prioridade opcional à primeira e última etapa. O motor inteligente atua sobre identificadores laterais no modo de altura automático com sobreposição desativada. A estratégia Manual é um teto, não garantia de que todos os rótulos caibam. Em modo manual de altura ou com sobreposição permitida, mantém-se a disposição por linha.
+
+**Volume + percentual:** quando ambos estão habilitados, o segmento interno tenta a disposição original e a disposição inline, ajustando as fontes. Se o par não couber, ambos podem ser deslocados para o identificador lateral no modo inteligente; se não houver espaço, permanecem no tooltip. Não se exibe o volume interno sozinho quando o percentual está habilitado (salvo quando o percentual é exibido no identificador). Percentual indefinido é representado por —. As opções explícitas de ocultação continuam respeitadas.
+
+**Demo:** abrir `demo.html?stages=27&height=550&distribution=adaptive` (ou usar 5 etapas para a amostra do mockup). Os 27 valores são reproduzidos do print para demonstração; não são dados consultados em produção.
+
+**Testes:** `npm run build` e `npm test`. 23 testes com DOM simulado; Chromium testado com 27 etapas adaptativas em 1000 × 550 px (14 identificadores, 27 segmentos, sem overflow vertical). Homologação na instância Looker pendente.
+
+---
+
+# Looker Funnel — Performance v2.0.6
 
 Substitui integralmente o visual anterior. Mesmo ID `recharts_custom_funnel`, mesmo label `Funil Recharts` e mesmo caminho `dist/bundle.js`. Não há modo clássico. Renderização SVG/DOM sem bibliotecas externas. Os arquivos React/Recharts antigos foram removidos; o build copia o arquivo fonte `index.js` para `dist/bundle.js`.
 
@@ -16,7 +30,7 @@ Cabeçalho, paletas predefinidas ou personalizadas, gradiente, cores, fontes (de
 
 ## Publicação
 
-Copie os arquivos para o repositório existente, removendo os arquivos antigos `index.tsx`, `FunnelViz.tsx`, `recharPuro.tsx`, `vite.config.ts`. Não publique node_modules. Execute build/test, commit, push e crie tag v2.0.5 (ou outra tag inédita). No Looker altere somente Main para https://cdn.jsdelivr.net/gh/JonathanAsf/looker-funnel-local@v2.0.5/dist/bundle.js . Preserve o ID administrativo existente e as permissões. Valide antes de trocar produção; rollback retornando à URL v2.0.1. A troca do URL afeta todos os tiles que usam o registro. Verifique a política corporativa antes de publicar código em repositório público.
+Copie os arquivos para o repositório existente, removendo os arquivos antigos `index.tsx`, `FunnelViz.tsx`, `recharPuro.tsx`, `vite.config.ts`. Não publique node_modules. Execute build/test, commit, push e crie tag v2.0.6 (ou outra tag inédita). No Looker altere somente Main para https://cdn.jsdelivr.net/gh/JonathanAsf/looker-funnel-local@v2.0.6/dist/bundle.js . Preserve o ID administrativo existente e as permissões. Valide antes de trocar produção; rollback retornando à URL v2.0.1. A troca do URL afeta todos os tiles que usam o registro. Verifique a política corporativa antes de publicar código em repositório público.
 
 ## v2.0.4 — Etapas configuráveis
 
@@ -31,7 +45,7 @@ Demonstração: `demo.html?stages=27&height=500&limit=5&distribution=uniform` ou
 
 Validação: testes Node com DOM simulado; homologação visual e no Looker pendente.
 
-## v2.0.5 — Dados e Identificadores
+## v2.0.6 — Dados e Identificadores
 
 - Seletores dinâmicos de campos via registerOptions, atualizados quando os metadados da consulta mudam. Mantêm os IDs anteriores.
 - Percentuais: inicial, máximo, anterior, soma dos volumes ou oculto. As bases são calculadas antes do limitador visual, após filtros de nulos/zeros e ordenação. A soma não equivale necessariamente a pessoas únicas.
