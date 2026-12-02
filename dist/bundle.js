@@ -29,6 +29,11 @@
   select('geometry','Geometria','Layout','linear',{linear:'Trapézio linear (mockup)',volume:'Proporcional ao volume'});
   range('funnelWidth','Largura do funil (%)','Layout',42,25,75);range('baseWidth','Largura mínima da base (%)','Layout',25,10,90);select('heightMode','Modo de altura','Layout','auto',{auto:'Automático (ajustar ao tile)',manual:'Manual (altura por etapa)'});range('rowHeight','Altura por etapa (manual)','Layout',82,24,160);range('gap','Espaçamento entre etapas','Layout',3,0,20);range('padding','Padding','Layout',20,0,48);range('radius','Arredondamento','Layout',16,0,32);bool('showBorder','Exibir borda','Layout');bool('shadow','Exibir sombra','Layout',false);
   bool('showInnerValues','Exibir volume','Rótulos');bool('showPercent','Exibir percentual','Rótulos');select('percentType','Base da porcentagem','Rótulos','top',{top:'Em relação ao topo',previous:'Em relação à etapa anterior',none:'Ocultar'});bool('showPosition','Exibir posição da etapa','Rótulos');bool('showEvent','Exibir evento','Rótulos');bool('showDrop','Exibir quebra / aumento','Rótulos');bool('showTooltip','Exibir tooltip','Rótulos');range('decimals','Casas decimais do percentual','Rótulos',1,0,3);bool('useLookerFormat','Usar formatação do Looker para volume','Rótulos');
+  bool('limitStages','Limitar quantidade de etapas','Etapas',false);
+  add('maxStages','Quantidade máxima de etapas','Etapas','number',5);
+  bool('showStageCount','Exibir quantidade de etapas','Etapas',true);
+  select('heightDistribution','Distribuição da altura','Etapas','uniform',{uniform:'Uniforme',proportional:'Proporcional ao volume',adaptive:'Adaptativa'});
+  bool('adaptiveLabels','Rótulos adaptativos','Etapas',true);
   const val=(row,key)=>row?.[key]?.value;
   const cellText=(row,key)=>{const c=row?.[key];if(!c||c.value==null)return ''; try {return String(typeof LookerCharts!=='undefined' && LookerCharts.Utils?.textForCell ? LookerCharts.Utils.textForCell(c) : c.rendered??c.value);}catch{return String(c.value);}};
   const number=v=>v===null||v===undefined||v===''?null:Number.isFinite(Number(v))?Number(v):null;
@@ -50,6 +55,9 @@
     return rows.map((r,i)=>({...r,top:rows[0].value>0?r.value/rows[0].value:null,previous:i===0?(r.value>0?1:null):rows[i-1].value>0?r.value/rows[i-1].value:null}));
   }
   function render(root,rows,c){
+    const totalStages=rows.length;
+    const limit=Number(c.maxStages);
+    if(c.limitStages) rows=rows.slice(0,Number.isFinite(limit)?Math.max(1,Math.floor(limit)):5);
     root.replaceChildren(); const col=(k)=>getColor(c[k],defaults[k][0]); const num=(k)=>Math.max(options[k].min,Math.min(options[k].max,Number.isFinite(Number(c[k]))?Number(c[k]):defaults[k]));
     const pct=v=>v===null?'—':new Intl.NumberFormat('pt-BR',{style:'percent',maximumFractionDigits:num('decimals')}).format(v);
     const fmt=r=>r.formatted||new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(r.value);
@@ -58,20 +66,30 @@
     const palette=(c.paletteMode==='custom'&&Array.isArray(c.customPalette)?c.customPalette:palettes[c.paletteMode]||palettes.green).filter(x=>typeof x==='string'&&/^#[0-9a-f]{6}$/i.test(x));if(!palette.length)palette.push(...palettes.green);
     // Fit the real tile content box; do not impose a minimum stage height.
     const headerHeight=c.showHeader?(root.firstElementChild?.offsetHeight||num('titleSize')+num('subtitleSize')+8)+12:0;
-    const available=Math.max(0,(root.clientHeight||root.parentElement?.clientHeight||650)-2*num('padding')-headerHeight);
+    const footer=c.showStageCount&&c.limitStages?el('div',`Exibindo ${rows.length} de ${totalStages} etapas (${totalStages-rows.length} omitidas)`,{fontSize:'11px',lineHeight:'16px',marginTop:'6px',color:col('mutedColor'),flexShrink:'0'}):null;
+    const available=Math.max(0,(root.clientHeight||root.parentElement?.clientHeight||650)-2*num('padding')-headerHeight-(footer?22:0)-(c.showBorder?2:0));
     const narrow=root.clientWidth<520;
     const auto=c.heightMode!=='manual';
     const gap=auto?Math.min(num('gap'),Math.max(0,Math.floor(available/rows.length/12))):num('gap');
-    const rowHeight=auto?Math.max(0,(available-gap*(rows.length-1))/rows.length):num('rowHeight');
-    const compact=auto&&rowHeight<58;
-    const dense=auto&&rowHeight<34;
-    // Prefer one line of readable text rather than shrinking two lines.
-    const fs=(k)=>auto?Math.min(num(k),Math.max(0,Math.floor(dense?rowHeight*.82:rowHeight*(k==='valueSize'?.52:k==='percentSize'?.30:k==='badgeSize'?.30:.44)))):num(k);
+    const weights=rows.map(r=>c.heightDistribution==='proportional'?r.value:c.heightDistribution==='adaptive'?Math.sqrt(r.value):1);
+    // Reserve a tiny positive weight for zero-volume stages so they remain represented.
+    const maximumWeight=weights.reduce((a,b)=>Math.max(a,b),0);
+    const safeWeights=weights.map(w=>maximumWeight>0?Math.max(w,maximumWeight*0.0001):1);
+    const weightSum=safeWeights.reduce((a,b)=>a+b,0);
+    const budget=auto?Math.max(0,available-gap*(rows.length-1)):num('rowHeight')*rows.length;
+    const heights=safeWeights.map(w=>budget*w/weightSum);
+    const offsets=[0];heights.forEach(h=>offsets.push(offsets[offsets.length-1]+h));
+
+
     const area=el('div',undefined,{display:'flex',flexDirection:'column',flex:'0 0 auto',gap:gap+'px',minWidth:'0'});root.append(area);
-    const max=Math.max(1,...rows.map(r=>r.value)), min=num('baseWidth');
-    const width=i=>c.geometry==='linear'?100-(100-min)*i/rows.length:Math.max(min,(rows[Math.min(i,rows.length-1)].value/max)*100);
+    const max=rows.reduce((m,r)=>Math.max(m,r.value),1), min=num('baseWidth');
+    const width=i=>c.geometry==='linear'?100-(100-min)*(budget>0?offsets[i]/budget:i/rows.length):Math.max(min,(rows[Math.min(i,rows.length-1)].value/max)*100);
     const labels=c.labelPosition!=='none';
     rows.forEach((r,i)=>{
+      const rowHeight=heights[i];
+      const compact=auto&&rowHeight<58;
+      const dense=auto&&rowHeight<34;
+      const fs=k=>auto&&c.adaptiveLabels?Math.min(num(k),Math.max(0,Math.floor(dense?rowHeight*.82:rowHeight*(k==='valueSize'?.52:k==='percentSize'?.30:k==='badgeSize'?.30:.44)))):num(k);
       const line=el('div',undefined,{display:'grid',gridTemplateColumns:!labels?'1fr':c.labelPosition==='left'?`minmax(0,1fr) ${num('funnelWidth')}%`:`${num('funnelWidth')}% minmax(0,1fr)`,alignItems:'stretch',columnGap:narrow?'8px':'18px',rowGap:'0',height:rowHeight+'px',minHeight:rowHeight+'px',flex:'0 0 auto',minWidth:'0'});
       const shape=el('div',undefined,{position:'relative',minHeight:'0',minWidth:'0',display:'flex',alignItems:'center',justifyContent:'center',overflow:'hidden'});
       const graphic=svg('svg',{viewBox:'0 0 100 100',preserveAspectRatio:'none','aria-hidden':'true'});Object.assign(graphic.style,{position:'absolute',inset:'0',width:'100%',height:'100%'});
@@ -100,6 +118,7 @@
       if(badges.childNodes.length)label.append(badges);
       if(labels&&c.labelPosition==='left')line.append(label,shape);else {line.append(shape);if(labels)line.append(label);}area.append(line);
     });
+    if(footer)root.append(footer);
   }
   Object.values(options).forEach((o,i)=>{o.order=i;});
   const states=new WeakMap();
