@@ -22,7 +22,7 @@
   select('nullMode','Tratamento de volumes nulos','Dados','ignore',{ignore:'Ignorar',zero:'Exibir como zero'});
   bool('showZero','Exibir etapas com volume zero','Dados');
   select('dropBase','Base de cálculo da quebra','Dados','previous',{previous:'Etapa anterior',top:'Etapa inicial',max:'Maior etapa'});
-  select('paletteMode','Paleta','Cores','green',{green:'Emerald',blue:'Ocean Blue',purple:'Purple',gray:'Monocromática',custom:'Personalizada'});
+  select('paletteMode','Paleta','Cores','green',{green:'Colmeia',blue:'Ocean Blue',purple:'Purple',gray:'Monocromática',custom:'Personalizada'});
   add('customPalette','Cores personalizadas','Cores','array',palettes.green,{display:'colors'});
   bool('gradient','Gradiente nas etapas','Cores');
   color('background','Fundo','Cores','#FFFFFF'); color('textColor','Texto lateral e título','Cores','#1F2937'); color('innerColor','Valores internos','Cores','#FFFFFF'); color('mutedColor','Subtítulo','Cores','#64748B'); color('eventColor','Texto do evento','Cores','#047857'); color('eventBg','Fundo do evento','Cores','#ECFDF5'); color('lossColor','Texto da quebra','Cores','#B91C1C'); color('lossBg','Fundo da quebra','Cores','#FEE2E2'); color('gainColor','Texto do aumento','Cores','#047857'); color('borderColor','Borda','Cores','#E5E7EB');
